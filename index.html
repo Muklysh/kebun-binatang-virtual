@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Zoo AR Explorer - Petualangan Kebun Binatang</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka & Plus Jakarta Sans untuk nuansa ramah anak & modern -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Fredoka', 'sans-serif'],
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        zoo: {
+                            green: '#16a34a',
+                            emerald: '#059669',
+                            lime: '#84cc16',
+                            amber: '#f59e0b',
+                            sky: '#0ea5e9',
+                            dark: '#064e3b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Mencegah pull-to-refresh dan seleksi teks saat main di smartphone */
+        html, body {
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        /* Glassmorphism Utilities */
+        .glass {
+            background: rgba(255, 255, 255, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.55);
+        }
+        .glass-dark {
+            background: rgba(6, 78, 59, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+
+        /* Animasi Radar Pemain (Pokémon GO Style) */
+        @keyframes radarPulse {
+            0% {
+                transform: translate(-50%, -50%) scale(0.35);
+                opacity: 0.9;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(1.65);
+                opacity: 0;
+            }
+        }
+        .radar-ring {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 130px;
+            height: 130px;
+            border-radius: 9999px;
+            border: 3px solid rgba(16, 185, 129, 0.85);
+            background: radial-gradient(circle, rgba(16, 185, 129, 0.25) 0%, rgba(16, 185, 129, 0) 70%);
+            animation: radarPulse 2.4s ease-out infinite;
+            pointer-events: none;
+        }
+        .radar-ring-2 {
+            animation-delay: 1.2s;
+        }
+
+        /* Animasi Mengambang & Bernapas Hewan di Peta & AR */
+        @keyframes floatBounce {
+            0%, 100% { transform: translateY(0px) scale(1); }
+            50% { transform: translateY(-7px) scale(1.03); }
+        }
+        .animal-float {
+            animation: floatBounce 2.8s ease-in-out infinite;
+        }
+
+        @keyframes arBreathe {
+            0%, 100% { transform: translateY(0px) scale(1) rotate(var(--ar-rot, 0deg)); }
+            50% { transform: translateY(-10px) scale(1.04, 0.98) rotate(var(--ar-rot, 0deg)); }
+        }
+        .ar-creature {
+            animation: arBreathe 3.2s ease-in-out infinite;
+            transition: transform 0.2s ease;
+        }
+
+        /* Efek Makan / Hati Terbang */
+        @keyframes popUpFade {
+            0% { transform: translate(-50%, 0) scale(0.5); opacity: 1; }
+            100% { transform: translate(-50%, -95px) scale(1.4); opacity: 0; }
+        }
+        .floating-feedback {
+            position: absolute;
+            pointer-events: none;
+            animation: popUpFade 1.1s ease-out forwards;
+            z-index: 60;
+        }
+
+        /* Animasi Scan AR Laser */
+        @keyframes scanLine {
+            0% { top: 10%; opacity: 0; }
+            15% { opacity: 1; }
+            85% { opacity: 1; }
+            100% { top: 88%; opacity: 0; }
+        }
+        .scan-line {
+            position: absolute;
+            left: 10%;
+            right: 10%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #34d399, #bef264, #34d399, transparent);
+            box-shadow: 0 0 12px #34d399;
+            animation: scanLine 2.2s ease-in-out infinite;
+        }
+
+        /* Efek Peta 3D/Isometric Ringan */
+        .map-perspective {
+            background-color: #a7f3d0;
+            background-image: 
+                radial-gradient(#6ee7b7 1.5px, transparent 1.5px),
+                radial-gradient(#34d399 1px, transparent 1px);
+            background-size: 32px 32px;
+            background-position: 0 0, 16px 16px;
+        }
+
+        /* Custom Scrollbar untuk ZooDex */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(16, 185, 129, 0.5);
+            border-radius: 99px;
+        }
+
+        /* Tombol D-pad aktif */
+        .dpad-btn:active {
+            transform: scale(0.9);
+            background: rgba(16, 185, 129, 0.9);
+            color: white;
+        }
+
+        /* Silhouette untuk ZooDex yang belum ditemukan */
+        .locked-silhouette {
+            filter: brightness(0) opacity(0.35);
+        }
+
+        /* Flash efek kamera */
+        @keyframes cameraFlash {
+            0% { opacity: 0.95; }
+            100% { opacity: 0; }
+        }
+        .flash-overlay {
+            animation: cameraFlash 0.45s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-emerald-950 font-sans text-slate-800 relative w-full h-full overflow-hidden">
+
+    <!-- ==========================================
+         LAYAR 1: PETA / DENAH INTERAKTIF (POKÉMON GO STYLE)
+    =========================================== -->
+    <div id="map-screen" class="relative w-full h-full overflow-hidden map-perspective">
+
+        <!-- Dunia Peta yang bisa digeser otomatis mengikuti pemain -->
+        <div id="map-world" class="absolute inset-0 w-full h-full transition-transform duration-150 ease-out">
+            <!-- SVG Denah Kebun Binatang (Zona, Danau, Jalan Setapak, Pepohonan, Gerbang) -->
+            <svg id="zoo-svg-map" viewBox="0 0 1000 1000" class="w-full h-full object-cover select-none" preserveAspectRatio="xMidYMid slice">
+                <defs>
+                    <linearGradient id="grassBg" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#86efac" />
+                        <stop offset="50%" stop-color="#4ade80" />
+                        <stop offset="100%" stop-color="#34d399" />
+                    </linearGradient>
+                    <linearGradient id="lakeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#38bdf8" />
+                        <stop offset="100%" stop-color="#0284c7" />
+                    </linearGradient>
+                    <linearGradient id="savanaGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#fde68a" />
+                        <stop offset="100%" stop-color="#fcd34d" />
+                    </linearGradient>
+                    <linearGradient id="jungleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#15803d" />
+                        <stop offset="100%" stop-color="#166534" />
+                    </linearGradient>
+                    <linearGradient id="aviaryGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#c4b5fd" />
+                        <stop offset="100%" stop-color="#a78bfa" />
+                    </linearGradient>
+                </defs>
+
+                <!-- Dasar Taman -->
+                <rect x="0" y="0" width="1000" height="1000" fill="url(#grassBg)" />
+
+                <!-- Zona 1: Hutan Hujan (Kiri Atas) -->
+                <path d="M40,60 Q280,20 440,120 Q480,320 340,420 Q120,440 40,300 Z" fill="url(#jungleGrad)" opacity="0.55" />
+                <text x="170" y="135" fill="#ecfdf5" font-family="Fredoka" font-size="22" font-weight="700" opacity="0.85">🌲 HUTAN HUJAN</text>
+
+                <!-- Zona 2: Savana Afrika (Kanan Atas) -->
+                <path d="M540,70 Q840,40 940,190 Q960,410 740,440 Q520,410 500,240 Z" fill="url(#savanaGrad)" opacity="0.88" />
+                <text x="640" y="135" fill="#92400e" font-family="Fredoka" font-size="22" font-weight="700" opacity="0.85">☀️ SAVANA AFRIKA</text>
+
+                <!-- Zona 3: Zona Akuatik / Danau (Kiri Bawah) -->
+                <path d="M70,560 Q260,490 420,590 Q460,790 280,870 Q90,850 60,700 Z" fill="url(#lakeGrad)" opacity="0.88" stroke="#bae6fd" stroke-width="10" />
+                <ellipse cx="210" cy="690" rx="50" ry="22" fill="#e0f2fe" opacity="0.35" />
+                <text x="145" y="610" fill="#f0f9ff" font-family="Fredoka" font-size="22" font-weight="700" opacity="0.95">🌊 ZONA AKUATIK</text>
+
+                <!-- Zona 4: Aviary & Taman Komodo (Kanan Bawah) -->
+                <path d="M540,560 Q820,500 940,650 Q920,860 700,880 Q500,840 500,680 Z" fill="#fef08a" opacity="0.5" stroke="#fde047" stroke-width="6" />
+                <circle cx="780" cy="740" r="105" fill="url(#aviaryGrad)" opacity="0.45" stroke="#ede9fe" stroke-width="6" stroke-dasharray="10,6" />
+                <text x="605" y="605" fill="#713f12" font-family="Fredoka" font-size="20" font-weight="700" opacity="0.85">🦎 PULAU & AVIARY</text>
+
+                <!-- Jalur Setapak Utama (Batu / Pasir Cerah) -->
+                <g fill="none" stroke="#fef3c7" stroke-linecap="round" stroke-linejoin="round">
+                    <!-- Jalan Utama Vertikal dari Gerbang -->
+                    <path d="M500,960 L500,150" stroke-width="46" />
+                    <!-- Jalan Horizontal Tengah -->
+                    <path d="M90,490 L910,490" stroke-width="40" />
+                    <!-- Jalan Melingkar / Cabang ke Zona -->
+                    <path d="M500,490 Q310,320 220,260" stroke-width="26" />
+                    <path d="M500,490 Q700,330 760,270" stroke-width="26" />
+                    <path d="M500,490 Q330,630 260,720" stroke-width="26" />
+                    <path d="M500,490 Q690,630 750,730" stroke-width="26" />
+                </g>
+                <!-- Garis Tengah Jalur Setapak (Aksen) -->
+                <g fill="none" stroke="#f59e0b" stroke-width="3" stroke-dasharray="10,14" opacity="0.45">
+                    <path d="M500,960 L500,150" />
+                    <path d="M90,490 L910,490" />
+                </g>
+
+                <!-- Bundaran Tengah Kebun Binatang -->
+                <circle cx="500" cy="490" r="56" fill="#fef3c7" stroke="#f59e0b" stroke-width="4" />
+                <circle cx="500" cy="490" r="32" fill="#38bdf8" stroke="#e0f2fe" stroke-width="4" />
+                <circle cx="500" cy="490" r="10" fill="#bae6fd" />
+
+                <!-- Pepohonan Dekoratif -->
+                <g font-size="30" opacity="0.9">
+                    <text x="80" y="190">🌳</text><text x="110" y="340">🌴</text><text x="370" y="210">🌲</text>
+                    <text x="410" y="420">🌿</text><text x="610" y="220">🌴</text><text x="870" y="280">🌳</text>
+                    <text x="840" y="420">🌵</text><text x="110" y="880">🌳</text><text x="390" y="880">🌲</text>
+                    <text x="610" y="870">🌺</text><text x="890" y="610">🌴</text><text x="380" y="600">🌿</text>
+                </g>
+
+                <!-- Gerbang Masuk (Bawah Tengah) -->
+                <g transform="translate(430, 905)">
+                    <rect x="0" y="0" width="140" height="44" rx="14" fill="#065f46" stroke="#fbbf24" stroke-width="4" />
+                    <text x="70" y="28" text-anchor="middle" fill="#fef08a" font-family="Fredoka" font-size="16" font-weight="700">GERBANG ZOO</text>
+                </g>
+            </svg>
+
+            <!-- Container Marker Hewan (Di-render via JS) -->
+            <div id="animal-markers-layer" class="absolute inset-0 w-full h-full pointer-events-none"></div>
+
+            <!-- Avatar Pemain & Radar -->
+            <div id="player-marker" class="absolute w-12 h-12 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none transition-all duration-100 ease-linear" style="left: 50%; top: 82%;">
+                <div class="radar-ring"></div>
+                <div class="radar-ring radar-ring-2"></div>
+                <!-- Lingkaran Jangkauan Interaksi -->
+                <div class="absolute top-1/2 left-1/2 w-[150px] h-[150px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-emerald-600/40 bg-emerald-400/5"></div>
+                <!-- Pin Avatar Pemain -->
+                <div class="relative w-11 h-11 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 border-3 border-white shadow-xl flex items-center justify-center text-xl">
+                    <span id="player-avatar-emoji">Explorer</span>
+                </div>
+                <div class="absolute -bottom-5 left-1/2 -translate-x-1/2 bg-emerald-900/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap shadow">
+                    KAMU
+                </div>
+            </div>
+        </div>
+
+        <!-- HUD ATAS: Statistik, Progress & Kompas/Mini-Radar -->
+        <div class="absolute top-0 left-0 right-0 p-3 z-30 flex items-start justify-between gap-2 pointer-events-none">
+            <!-- Kiri: Info Pemain & Progress -->
+            <div class="glass rounded-2xl p-2.5 shadow-lg pointer-events-auto flex items-center gap-2.5 max-w-[70%]">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shrink-0">
+                    <i class="fa-solid fa-compass text-lg"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="font-display font-bold text-emerald-900 text-sm leading-tight truncate">Zoo AR Explorer</h1>
+                    </div>
+                    <div class="flex items-center gap-2 mt-1 text-[11px] font-bold">
+                        <span class="bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <i class="fa-solid fa-coins text-amber-500"></i> <span id="hud-coins">0</span>
+                        </span>
+                        <span class="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <i class="fa-solid fa-star text-emerald-500"></i> <span id="hud-xp">0</span> XP
+                        </span>
+                    </div>
+                    <div class="mt-1.5 flex items-center gap-1.5">
+                        <div class="w-24 h-2 bg-slate-200 rounded-full overflow-hidden">
+                            <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 rounded-full transition-all duration-500" style="width: 0%;"></div>
+                        </div>
+                        <span id="hud-progress-text" class="text-[10px] font-bold text-emerald-800">0/6</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kanan: Mini Radar & Tombol Audio -->
+            <div class="flex flex-col items-end gap-2 pointer-events-auto">
+                <!-- Mini-Radar / Kompas -->
+                <div class="glass w-16 h-16 rounded-full shadow-lg relative flex items-center justify-center overflow-hidden border-2 border-white">
+                    <div class="absolute inset-1 rounded-full border border-emerald-500/30"></div>
+                    <div class="absolute inset-4 rounded-full border border-emerald-500/30"></div>
+                    <div class="text-[8px] font-bold text-emerald-800 absolute top-0.5">U</div>
+                    <div id="mini-radar-dots" class="absolute inset-0"></div>
+                    <div class="w-2 h-2 rounded-full bg-orange-500 border border-white z-10"></div>
+                </div>
+
+                <!-- Tombol Audio & GPS -->
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-sound" onclick="toggleSound()" class="glass w-9 h-9 rounded-full shadow flex items-center justify-center text-emerald-800 hover:bg-white active:scale-95 transition" title="Efek Suara">
+                        <i id="sound-icon" class="fa-solid fa-volume-high text-sm"></i>
+                    </button>
+                    <button id="btn-gps" onclick="toggleGPS()" class="glass px-2.5 h-9 rounded-full shadow flex items-center gap-1.5 text-[11px] font-bold text-emerald-900 hover:bg-white active:scale-95 transition" title="Gunakan GPS Asli">
+                        <i id="gps-icon" class="fa-solid fa-location-crosshairs text-emerald-600"></i>
+                        <span id="gps-label">Simulasi</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Notifikasi Jarak Terdekat / Status GPS (Toast di Atas Tengah) -->
+        <div id="map-toast" class="absolute top-24 left-1/2 -translate-x-1/2 z-30 glass-dark text-white text-xs font-semibold px-4 py-1.5 rounded-full shadow-lg transition-all duration-300 opacity-0 pointer-events-none whitespace-nowrap">
+            Dekati hewan di peta untuk scan AR!
+        </div>
+
+        <!-- HUD BAWAH: D-Pad Virtual (Kiri) + Tombol ZooDex & Info (Kanan) -->
+        <div class="absolute bottom-4 left-0 right-0 px-4 z-30 flex items-end justify-between pointer-events-none">
+            <!-- D-Pad Virtual untuk Simulasi Jalan -->
+            <div class="glass p-2 rounded-3xl shadow-xl pointer-events-auto grid grid-cols-3 gap-1 w-36 h-36">
+                <div></div>
+                <button class="dpad-btn bg-white/90 rounded-2xl shadow flex items-center justify-center text-emerald-700 text-lg transition"
+                    onpointerdown="startMove(0, -1)" onpointerup="stopMove()" onpointerleave="stopMove()" onpointercancel="stopMove()">
+                    <i class="fa-solid fa-chevron-up"></i>
+                </button>
+                <div></div>
+
+                <button class="dpad-btn bg-white/90 rounded-2xl shadow flex items-center justify-center text-emerald-700 text-lg transition"
+                    onpointerdown="startMove(-1, 0)" onpointerup="stopMove()" onpointerleave="stopMove()" onpointercancel="stopMove()">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
+                <div class="flex items-center justify-center">
+                    <div class="w-4 h-4 rounded-full bg-emerald-500/30 border border-emerald-600/40"></div>
+                </div>
+                <button class="dpad-btn bg-white/90 rounded-2xl shadow flex items-center justify-center text-emerald-700 text-lg transition"
+                    onpointerdown="startMove(1, 0)" onpointerup="stopMove()" onpointerleave="stopMove()" onpointercancel="stopMove()">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </button>
+
+                <div></div>
+                <button class="dpad-btn bg-white/90 rounded-2xl shadow flex items-center justify-center text-emerald-700 text-lg transition"
+                    onpointerdown="startMove(0, 1)" onpointerup="stopMove()" onpointerleave="stopMove()" onpointercancel="stopMove()">
+                    <i class="fa-solid fa-chevron-down"></i>
+                </button>
+                <div></div>
+            </div>
+
+            <!-- Kanan: Tombol ZooDex -->
+            <div class="flex flex-col items-end gap-2.5 pointer-events-auto">
+                <button onclick="openZooDex()" class="bg-gradient-to-br from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-white font-display font-bold px-4 py-3 rounded-2xl shadow-xl border-2 border-white flex items-center gap-2.5 active:scale-95 transition">
+                    <i class="fa-solid fa-book-open text-lg"></i>
+                    <div class="text-left leading-tight">
+                        <div class="text-sm">ZooDex</div>
+                        <div class="text-[10px] font-sans opacity-90" id="zoodex-btn-count">0/6 Koleksi</div>
+                    </div>
+                </button>
+                <div class="glass px-3 py-1.5 rounded-xl text-[10px] font-bold text-emerald-900 shadow flex items-center gap-1.5">
+                    <i class="fa-solid fa-hand-pointer text-emerald-600"></i> Ketuk hewan untuk AR
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         MODAL PREVIEW HEWAN (SAAT DIKETUK DI PETA)
+    =========================================== -->
+    <div id="animal-preview-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div class="glass rounded-3xl p-5 w-full max-w-sm shadow-2xl border-2 border-white relative transform transition-all">
+            <button onclick="closePreviewModal()" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-200/80 hover:bg-slate-300 flex items-center justify-center text-slate-700">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <div class="flex flex-col items-center text-center">
+                <div class="w-24 h-24 rounded-full bg-gradient-to-br from-emerald-100 to-lime-100 border-4 border-white shadow-lg flex items-center justify-center text-6xl animal-float mb-3">
+                    <span id="preview-emoji">🐘</span>
+                </div>
+                <span id="preview-zone" class="text-[11px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-3 py-0.5 rounded-full">Hutan Hujan</span>
+                <h2 id="preview-name" class="font-display font-bold text-2xl text-emerald-950 mt-2">Gajah Sumatera</h2>
+                <p id="preview-latin" class="text-xs italic text-slate-600">Elephas maximus sumatranus</p>
+
+                <div class="mt-3 flex items-center gap-2 text-xs font-bold">
+                    <span id="preview-distance-badge" class="bg-sky-100 text-sky-800 px-3 py-1 rounded-full">
+                        <i class="fa-solid fa-ruler-horizontal mr-1"></i> 12 meter
+                    </span>
+                    <span id="preview-status-badge" class="bg-amber-100 text-amber-800 px-3 py-1 rounded-full">
+                        Belum Ditemukan
+                    </span>
+                </div>
+
+                <p class="text-xs text-slate-600 mt-3 leading-relaxed">
+                    Arahkan kamera smartphone ke area terbuka untuk melihat hewan ini dalam mode <strong>AR Interaktif</strong>!
+                </p>
+
+                <button id="btn-launch-ar" onclick="enterARMode()" class="mt-4 w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-display font-bold text-base py-3.5 rounded-2xl shadow-lg flex items-center justify-center gap-2 active:scale-95 transition">
+                    <i class="fa-solid fa-camera"></i> Buka Mode AR
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         LAYAR 2: MODE KAMERA AR (AUGMENTED REALITY)
+    =========================================== -->
+    <div id="ar-screen" class="fixed inset-0 z-50 hidden bg-slate-900 overflow-hidden">
+        <!-- Video Feed Kamera Belakang -->
+        <video id="ar-video" class="absolute inset-0 w-full h-full object-cover" autoplay playsinline muted></video>
+
+        <!-- Fallback Background Simulasi Habitat (jika kamera ditolak/tidak tersedia) -->
+        <div id="ar-fallback-bg" class="absolute inset-0 hidden flex-col justify-end overflow-hidden bg-gradient-to-b from-sky-300 via-emerald-200 to-emerald-600">
+            <div class="absolute top-12 right-12 w-24 h-24 rounded-full bg-amber-200/80 blur-md"></div>
+            <div class="w-full h-1/2 bg-gradient-to-t from-emerald-800 via-emerald-600 to-lime-500 rounded-t-[50%] scale-x-125 translate-y-12 shadow-inner"></div>
+            <div class="absolute bottom-24 left-8 text-6xl opacity-75">🌳</div>
+            <div class="absolute bottom-28 right-8 text-5xl opacity-75">🌴</div>
+            <div class="absolute top-20 left-1/2 -translate-x-1/2 bg-black/45 backdrop-blur text-white text-[10px] font-semibold px-3 py-1 rounded-full">
+                Mode Simulasi AR (Kamera tidak aktif)
+            </div>
+        </div>
+
+        <!-- Efek Reticle / Laser Scan AR -->
+        <div id="ar-scan-overlay" class="absolute inset-0 pointer-events-none flex items-center justify-center">
+            <div class="w-64 h-64 relative">
+                <div class="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-emerald-400 rounded-tl-2xl"></div>
+                <div class="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-emerald-400 rounded-tr-2xl"></div>
+                <div class="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-emerald-400 rounded-bl-2xl"></div>
+                <div class="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-emerald-400 rounded-br-2xl"></div>
+                <div class="scan-line"></div>
+            </div>
+        </div>
+
+        <!-- Flash Overlay saat tangkap foto -->
+        <div id="ar-flash" class="absolute inset-0 bg-white opacity-0 pointer-events-none z-50"></div>
+
+        <!-- Top Bar AR -->
+        <div class="absolute top-0 left-0 right-0 p-4 flex items-center justify-between z-20">
+            <button onclick="exitARMode()" class="glass-dark text-white px-4 py-2 rounded-full text-sm font-bold flex items-center gap-2 shadow-lg active:scale-95 transition">
+                <i class="fa-solid fa-arrow-left"></i> Kembali ke Peta
+            </button>
+            <div class="glass-dark text-white px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span> AR LIVE
+            </div>
+        </div>
+
+        <!-- Hewan AR Interaktif di Tengah Layar -->
+        <div id="ar-stage" class="absolute inset-0 flex flex-col items-center justify-center z-10 pointer-events-auto">
+            <div id="ar-creature-wrapper" class="relative flex flex-col items-center cursor-pointer" onclick="petAnimal()">
+                <!-- Hewan Visual -->
+                <div id="ar-emoji" class="ar-creature text-[130px] sm:text-[150px] drop-shadow-[0_20px_25px_rgba(0,0,0,0.45)] select-none" style="--ar-rot: 0deg;">
+                    🐘
+                </div>
+                <!-- Bayangan Ground -->
+                <div class="w-36 h-6 bg-black/35 rounded-full blur-md -mt-4"></div>
+            </div>
+            <div class="mt-2 bg-black/45 backdrop-blur-sm text-white/90 text-[11px] font-medium px-3 py-1 rounded-full">
+                Geser kiri/kanan untuk memutar • Ketuk hewan untuk menyapa
+            </div>
+        </div>
+
+        <!-- Kartu Informasi Edukatif (Melayang di atas bawah layar AR) -->
+        <div class="absolute bottom-24 left-3 right-3 z-20 max-w-md mx-auto">
+            <div id="ar-info-card" class="glass rounded-2xl p-3.5 shadow-2xl border border-white/70">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <h3 id="ar-info-name" class="font-display font-bold text-lg text-emerald-950 leading-tight">Gajah Sumatera</h3>
+                        <p id="ar-info-latin" class="text-[11px] italic text-slate-600">Elephas maximus sumatranus</p>
+                    </div>
+                    <span id="ar-info-conservation" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-700 shrink-0">Kritis</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 mt-2 text-[11px]">
+                    <div class="bg-emerald-50/90 rounded-lg px-2 py-1 text-emerald-900">
+                        <span class="font-bold">Habitat:</span> <span id="ar-info-habitat">Hutan Hujan</span>
+                    </div>
+                    <div class="bg-amber-50/90 rounded-lg px-2 py-1 text-amber-900">
+                        <span class="font-bold">Diet:</span> <span id="ar-info-diet">Herbivora</span>
+                    </div>
+                </div>
+                <p id="ar-info-fact" class="mt-2 text-[11px] text-slate-700 leading-snug bg-white/60 rounded-lg p-2">
+                    <i class="fa-solid fa-lightbulb text-amber-500 mr-1"></i> Belalai gajah memiliki lebih dari 40.000 otot!
+                </p>
+            </div>
+        </div>
+
+        <!-- Tombol Aksi AR Bawah (Beri Makan & Tangkap/Scan) -->
+        <div class="absolute bottom-4 left-0 right-0 px-4 z-20 flex items-center justify-center gap-3 max-w-md mx-auto">
+            <button onclick="feedAnimal()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-white font-display font-bold py-3 px-4 rounded-2xl shadow-xl border-2 border-white/80 flex items-center justify-center gap-2 active:scale-95 transition">
+                <span class="text-lg">🍎</span> Beri Makan (+10 XP)
+            </button>
+            <button onclick="captureAnimal()" class="flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-display font-bold py-3 px-4 rounded-2xl shadow-xl border-2 border-white/80 flex items-center justify-center gap-2 active:scale-95 transition">
+                <i class="fa-solid fa-camera text-lg"></i> Scan & Simpan
+            </button>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         MODAL ZOODEX (KOLEKSI HEWAN)
+    =========================================== -->
+    <div id="zoodex-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-5">
+        <div class="glass rounded-3xl w-full max-w-lg max-h-[88vh] flex flex-col shadow-2xl border-2 border-white overflow-hidden">
+            <!-- Header ZooDex -->
+            <div class="bg-gradient-to-r from-emerald-600 to-teal-600 p-4 text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-book-open"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-display font-bold text-xl leading-tight">ZooDex Koleksi</h2>
+                        <p class="text-xs text-emerald-100" id="zoodex-subtitle">0 dari 6 satwa berhasil ditemukan</p>
+                    </div>
+                </div>
+                <button onclick="closeZooDex()" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Grid Koleksi Hewan -->
+            <div id="zoodex-grid" class="p-4 grid grid-cols-2 gap-3 overflow-y-auto custom-scroll bg-emerald-50/50">
+                <!-- Diisi oleh JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         TOAST NOTIFIKASI UMUM (SUKSES TANGKAP / DLL)
+    =========================================== -->
+    <div id="global-toast" class="fixed top-6 left-1/2 -translate-x-1/2 z-[100] hidden glass-dark text-white px-5 py-3 rounded-2xl shadow-2xl font-display font-bold text-sm items-center gap-2.5 border border-emerald-400/50">
+        <span id="global-toast-icon" class="text-xl">🎉</span>
+        <span id="global-toast-text">Hewan berhasil disimpan!</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. DATA SATWA KEBUN BINATANG (6 HEWAN UTAMA)
+        // ==========================================
+        const ZOO_ANIMALS = [
+            {
+                id: 'gajah',
+                name: 'Gajah Sumatera',
+                latin: 'Elephas maximus sumatranus',
+                emoji: '🐘',
+                zone: 'Hutan Hujan',
+                habitat: 'Hutan tropis dataran rendah',
+                diet: 'Herbivora (buah, rumput)',
+                conservation: 'Kritis (CR)',
+                fact: 'Belalai gajah memiliki lebih dari 40.000 otot dan mampu mengangkat beban hingga ratusan kilogram!',
+                x: 22, y: 24, // Koordinat persen di peta (0-100)
+                foodEmoji: '🍌'
+            },
+            {
+                id: 'harimau',
+                name: 'Harimau Sumatera',
+                latin: 'Panthera tigris sumatrae',
+                emoji: '🐅',
+                zone: 'Hutan Hujan',
+                habitat: 'Hutan lebat & pegunungan',
+                diet: 'Karnivora (rusa, babi hutan)',
+                conservation: 'Kritis (CR)',
+                fact: 'Setiap harimau memiliki pola loreng yang unik, seperti sidik jari manusia, dan mereka sangat suka berenang!',
+                x: 34, y: 36,
+                foodEmoji: '🥩'
+            },
+            {
+                id: 'jerapah',
+                name: 'Jerapah',
+                latin: 'Giraffa camelopardalis',
+                emoji: '🦒',
+                zone: 'Savana Afrika',
+                habitat: 'Padang rumput savana',
+                diet: 'Herbivora (daun akasia)',
+                conservation: 'Rentan (VU)',
+                fact: 'Lidah jerapah panjangnya bisa mencapai 45 cm dan berwarna ungu gelap untuk melindungi dari sinar matahari.',
+                x: 75, y: 24,
+                foodEmoji: '🌿'
+            },
+            {
+                id: 'penguin',
+                name: 'Penguin',
+                latin: 'Spheniscidae',
+                emoji: '🐧',
+                zone: 'Zona Akuatik',
+                habitat: 'Pesisir & perairan sejuk',
+                diet: 'Karnivora (ikan kecil, krill)',
+                conservation: 'Terjaga (LC)',
+                fact: 'Meskipun burung dan tidak bisa terbang, penguin adalah perenang super yang bisa meluncur cepat di bawah air!',
+                x: 25, y: 69,
+                foodEmoji: '🐟'
+            },
+            {
+                id: 'komodo',
+                name: 'Komodo',
+                latin: 'Varanus komodoensis',
+                emoji: '🦎',
+                zone: 'Pulau & Aviary',
+                habitat: 'Sabana kering pulau tropis',
+                diet: 'Karnivora',
+                conservation: 'Terancam (EN)',
+                fact: 'Komodo adalah kadal terbesar di dunia yang hanya ditemukan di alam liar Indonesia dan mencium bau dengan lidahnya.',
+                x: 64, y: 74,
+                foodEmoji: '🍖'
+            },
+            {
+                id: 'merak',
+                name: 'Burung Merak',
+                latin: 'Pavo muticus',
+                emoji: '🦚',
+                zone: 'Pulau & Aviary',
+                habitat: 'Hutan terbuka & padang rumput',
+                diet: 'Omnivora (biji, serangga)',
+                conservation: 'Terancam (EN)',
+                fact: 'Merak jantan membentangkan bulu ekornya yang indah seperti kipas untuk menarik perhatian merak betina.',
+                x: 80, y: 69,
+                foodEmoji: '🌾'
+            }
+        ];
+
+        // ==========================================
+        // 2. STATE APLIKASI
+        // ==========================================
+        const state = {
+            playerX: 50, // Persentase di peta (mulai dekat gerbang)
+            playerY: 82,
+            coins: 0,
+            xp: 0,
+            discovered: [], // Array of animal IDs
+            selectedAnimal: null,
+            soundEnabled: true,
+            gpsActive: false,
+            gpsWatchId: null,
+            gpsOrigin: null,
+            arStream: null,
+            arRotation: 0,
+            moveInterval: null
+        };
+
+        //Muat progress dari localStorage jika ada
+        function loadProgress() {
+            try {
+                const saved = localStorage.getItem('zoo_ar_progress_v1');
+                if (saved) {
+                    const data = JSON.parse(saved);
+                    state.coins = data.coins || 0;
+                    state.xp = data.xp || 0;
+                    state.discovered = data.discovered || [];
+                }
+            } catch (e) {
+                console.warn('Gagal memuat localStorage:', e);
+            }
+        }
+
+        function saveProgress() {
+            try {
+                localStorage.setItem('zoo_ar_progress_v1', JSON.stringify({
+                    coins: state.coins,
+                    xp: state.xp,
+                    discovered: state.discovered
+                }));
+            } catch (e) {
+                console.warn('Gagal menyimpan localStorage:', e);
+            }
+        }
+
+        // ==========================================
+        // 3. SISTEM AUDIO (WEB AUDIO API - CHIME LEMBUT)
+        // ==========================================
+        let audioCtx = null;
+        function playTone(type = 'success') {
+            if (!state.soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'success') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+                    osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+                    osc.start(now);
+                    osc.stop(now + 0.55);
+                } else if (type === 'feed') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.exponentialRampToValueAtTime(880, now + 0.18);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'tap') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, now);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                }
+            } catch (e) {
+                console.warn('Audio error:', e);
+            }
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            icon.className = state.soundEnabled ? 'fa-solid fa-volume-high text-sm' : 'fa-solid fa-volume-xmark text-sm text-slate-400';
+            if (state.soundEnabled) playTone('tap');
+        }
+
+        // ==========================================
+        // 4. RENDER PETA, JARAK, & MINI-RADAR
+        // ==========================================
+        function calcDistanceMeters(x1, y1, x2, y2) {
+            // 1% peta = ~2.5 meter (simulasi kebun binatang 250m x 250m)
+            const dx = (x2 - x1) * 2.5;
+            const dy = (y2 - y1) * 2.5;
+            return Math.round(Math.sqrt(dx * dx + dy * dy));
+        }
+
+        function renderMapMarkers() {
+            const layer = document.getElementById('animal-markers-layer');
+            const radarDots = document.getElementById('mini-radar-dots');
+            layer.innerHTML = '';
+            radarDots.innerHTML = '';
+
+            ZOO_ANIMALS.forEach(animal => {
+                const dist = calcDistanceMeters(state.playerX, state.playerY, animal.x, animal.y);
+                const isFound = state.discovered.includes(animal.id);
+                const inRange = dist <= 32;
+
+                // Buat Marker di Peta
+                const el = document.createElement('button');
+                el.className = 'absolute -translate-x-1/2 -translate-y-1/2 pointer-events-auto flex flex-col items-center group focus:outline-none z-10';
+                el.style.left = `${animal.x}%`;
+                el.style.top = `${animal.y}%`;
+                el.onclick = () => openPreviewModal(animal);
+
+                const ringClass = inRange
+                    ? 'ring-4 ring-amber-400 bg-white scale-110'
+                    : isFound
+                        ? 'ring-2 ring-emerald-500 bg-emerald-50'
+                        : 'ring-2 ring-white bg-white/90';
+
+                el.innerHTML = `
+                    <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full shadow-xl flex items-center justify-center text-2xl sm:text-3xl transition-transform group-active:scale-90 animal-float ${ringClass}">
+                        ${animal.emoji}
+                    </div>
+                    <div class="mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold shadow whitespace-nowrap ${inRange ? 'bg-amber-500 text-white' : isFound ? 'bg-emerald-700 text-white' : 'bg-slate-900/80 text-white'}">
+                        ${dist}m ${isFound ? '✓' : ''}
+                    </div>
+                `;
+                layer.appendChild(el);
+
+                // Buat Titik di Mini-Radar
+                const dot = document.createElement('div');
+                const rx = 50 + (animal.x - state.playerX) * 0.9;
+                const ry = 50 + (animal.y - state.playerY) * 0.9;
+                const clampedX = Math.max(10, Math.min(90, rx));
+                const clampedY = Math.max(10, Math.min(90, ry));
+                dot.className = `absolute w-2 h-2 rounded-full -translate-x-1/2 -translate-y-1/2 ${isFound ? 'bg-emerald-500' : 'bg-red-500 animate-pulse'}`;
+                dot.style.left = `${clampedX}%`;
+                dot.style.top = `${clampedY}%`;
+                radarDots.appendChild(dot);
+            });
+        }
+
+        function updatePlayerPosition() {
+            const playerEl = document.getElementById('player-marker');
+            playerEl.style.left = `${state.playerX}%`;
+            playerEl.style.top = `${state.playerY}%`;
+            renderMapMarkers();
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-coins').textContent = state.coins;
+            document.getElementById('hud-xp').textContent = state.xp;
+            const foundCount = state.discovered.length;
+            const total = ZOO_ANIMALS.length;
+            document.getElementById('hud-progress-text').textContent = `${foundCount}/${total}`;
+            document.getElementById('zoodex-btn-count').textContent = `${foundCount}/${total} Koleksi`;
+            document.getElementById('hud-progress-bar').style.width = `${(foundCount / total) * 100}%`;
+        }
+
+        // ==========================================
+        // 5. KONTROL GERAK (D-PAD, KEYBOARD, & GPS ASLI)
+        // ==========================================
+        function movePlayer(dx, dy) {
+            const speed = 1.6;
+            state.playerX = Math.max(8, Math.min(92, state.playerX + dx * speed));
+            state.playerY = Math.max(10, Math.min(92, state.playerY + dy * speed));
+            updatePlayerPosition();
+        }
+
+        function startMove(dx, dy) {
+            if (state.gpsActive) {
+                showGlobalToast('Mode simulasi aktif', '🚶');
+                stopGPS();
+            }
+            movePlayer(dx, dy);
+            clearInterval(state.moveInterval);
+            state.moveInterval = setInterval(() => movePlayer(dx, dy), 65);
+        }
+
+        function stopMove() {
+            clearInterval(state.moveInterval);
+            state.moveInterval = null;
+        }
+
+        // Keyboard arrow keys untuk testing di laptop
+        window.addEventListener('keydown', (e) => {
+            if (document.getElementById('ar-screen').classList.contains('hidden')) {
+                if (e.key === 'ArrowUp' || e.key === 'w') movePlayer(0, -1);
+                if (e.key === 'ArrowDown' || e.key === 's') movePlayer(0, 1);
+                if (e.key === 'ArrowLeft' || e.key === 'a') movePlayer(-1, 0);
+                if (e.key === 'ArrowRight' || e.key === 'd') movePlayer(1, 0);
+            }
+        });
+
+        function toggleGPS() {
+            if (state.gpsActive) {
+                stopGPS();
+                showGlobalToast('Kembali ke mode simulasi', '🎮');
+            } else {
+                startGPS();
+            }
+        }
+
+        function startGPS() {
+            if (!navigator.geolocation) {
+                showGlobalToast('GPS tidak didukung, gunakan D-Pad', '⚠️');
+                return;
+            }
+            document.getElementById('gps-label').textContent = 'GPS...';
+            state.gpsWatchId = navigator.geolocation.watchPosition(
+                (pos) => {
+                    state.gpsActive = true;
+                    document.getElementById('gps-label').textContent = 'GPS Aktif';
+                    document.getElementById('gps-icon').classList.add('animate-pulse', 'text-red-500');
+                    const { latitude, longitude } = pos.coords;
+                    if (!state.gpsOrigin) {
+                        state.gpsOrigin = { lat: latitude, lng: longitude };
+                        showGlobalToast('GPS tersambung! Berjalanlah untuk menjelajah', '📍');
+                    } else {
+                        // Konversi pergeseran GPS kecil ke pergeseran peta simulasi
+                        const dLat = (latitude - state.gpsOrigin.lat) * 8000;
+                        const dLng = (longitude - state.gpsOrigin.lng) * 8000;
+                        state.playerX = Math.max(8, Math.min(92, 50 + dLng));
+                        state.playerY = Math.max(10, Math.min(92, 82 - dLat));
+                        updatePlayerPosition();
+                    }
+                },
+                () => {
+                    stopGPS();
+                    showGlobalToast('Izin GPS ditolak, lanjut mode simulasi', 'ℹ️');
+                },
+                { enableHighAccuracy: true, maximumAge: 3000 }
+            );
+        }
+
+        function stopGPS() {
+            if (state.gpsWatchId !== null) {
+                navigator.geolocation.clearWatch(state.gpsWatchId);
+                state.gpsWatchId = null;
+            }
+            state.gpsActive = false;
+            state.gpsOrigin = null;
+            document.getElementById('gps-label').textContent = 'Simulasi';
+            document.getElementById('gps-icon').classList.remove('animate-pulse', 'text-red-500');
+        }
+
+        // ==========================================
+        // 6. MODAL PREVIEW HEWAN
+        // ==========================================
+        function openPreviewModal(animal) {
+            playTone('tap');
+            state.selectedAnimal = animal;
+            const dist = calcDistanceMeters(state.playerX, state.playerY, animal.x, animal.y);
+            const isFound = state.discovered.includes(animal.id);
+
+            document.getElementById('preview-emoji').textContent = animal.emoji;
+            document.getElementById('preview-zone').textContent = animal.zone;
+            document.getElementById('preview-name').textContent = animal.name;
+            document.getElementById('preview-latin').textContent = animal.latin;
+            document.getElementById('preview-distance-badge').innerHTML = `<i class="fa-solid fa-ruler-horizontal mr-1"></i> ${dist} meter`;
+
+            const statusBadge = document.getElementById('preview-status-badge');
+            if (isFound) {
+                statusBadge.textContent = '✓ Sudah di ZooDex';
+                statusBadge.className = 'bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full';
+            } else {
+                statusBadge.textContent = 'Belum Ditemukan';
+                statusBadge.className = 'bg-amber-100 text-amber-800 px-3 py-1 rounded-full';
+            }
+
+            const modal = document.getElementById('animal-preview-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePreviewModal() {
+            const modal = document.getElementById('animal-preview-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // ==========================================
+        // 7. MODE KAMERA AR & INTERAKSI
+        // ==========================================
+        async function enterARMode() {
+            if (!state.selectedAnimal) return;
+            playTone('tap');
+            closePreviewModal();
+
+            const a = state.selectedAnimal;
+            document.getElementById('ar-emoji').textContent = a.emoji;
+            document.getElementById('ar-info-name').textContent = a.name;
+            document.getElementById('ar-info-latin').textContent = a.latin;
+            document.getElementById('ar-info-conservation').textContent = a.conservation;
+            document.getElementById('ar-info-habitat').textContent = a.habitat;
+            document.getElementById('ar-info-diet').textContent = a.diet;
+            document.getElementById('ar-info-fact').innerHTML = `<i class="fa-solid fa-lightbulb text-amber-500 mr-1"></i> ${a.fact}`;
+
+            state.arRotation = 0;
+            document.getElementById('ar-emoji').style.setProperty('--ar-rot', '0deg');
+
+            const arScreen = document.getElementById('ar-screen');
+            arScreen.classList.remove('hidden');
+
+            // Minta izin kamera belakang smartphone
+            const videoEl = document.getElementById('ar-video');
+            const fallbackBg = document.getElementById('ar-fallback-bg');
+
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: 'environment' } },
+                        audio: false
+                    });
+                    state.arStream = stream;
+                    videoEl.srcObject = stream;
+                    videoEl.classList.remove('hidden');
+                    fallbackBg.classList.add('hidden');
+                } catch (err) {
+                    console.warn('Kamera tidak tersedia/ditolak, pakai fallback:', err);
+                    videoEl.classList.add('hidden');
+                    fallbackBg.classList.remove('hidden');
+                    fallbackBg.classList.add('flex');
+                }
+            } else {
+                videoEl.classList.add('hidden');
+                fallbackBg.classList.remove('hidden');
+                fallbackBg.classList.add('flex');
+            }
+        }
+
+        function exitARMode() {
+            if (state.arStream) {
+                state.arStream.getTracks().forEach(track => track.stop());
+                state.arStream = null;
+            }
+            document.getElementById('ar-screen').classList.add('hidden');
+            renderMapMarkers();
+        }
+
+        // Efek putar hewan dengan sentuhan/drag di AR
+        let touchStartX = null;
+        const arStage = document.getElementById('ar-stage');
+        arStage.addEventListener('pointerdown', (e) => { touchStartX = e.clientX; });
+        arStage.addEventListener('pointermove', (e) => {
+            if (touchStartX === null) return;
+            const diff = e.clientX - touchStartX;
+            state.arRotation = Math.max(-28, Math.min(28, diff * 0.18));
+            document.getElementById('ar-emoji').style.setProperty('--ar-rot', `${state.arRotation}deg`);
+        });
+        arStage.addEventListener('pointerup', () => {
+            touchStartX = null;
+            state.arRotation = 0;
+            document.getElementById('ar-emoji').style.setProperty('--ar-rot', '0deg');
+        });
+
+        function spawnARFeedback(text) {
+            const stage = document.getElementById('ar-stage');
+            const fb = document.createElement('div');
+            fb.className = 'floating-feedback font-display font-bold text-3xl text-white drop-shadow-lg';
+            fb.style.left = '50%';
+            fb.style.top = '42%';
+            fb.textContent = text;
+            stage.appendChild(fb);
+            setTimeout(() => fb.remove(), 1100);
+        }
+
+        function petAnimal() {
+            playTone('tap');
+            spawnARFeedback('💚 Halo!');
+        }
+
+        function feedAnimal() {
+            if (!state.selectedAnimal) return;
+            playTone('feed');
+            state.xp += 10;
+            state.coins += 5;
+            updateHUD();
+            saveProgress();
+            spawnARFeedback(`${state.selectedAnimal.foodEmoji} +10 XP!`);
+        }
+
+        function captureAnimal() {
+            if (!state.selectedAnimal) return;
+            const flash = document.getElementById('ar-flash');
+            flash.classList.remove('flash-overlay');
+            void flash.offsetWidth; // trigger reflow
+            flash.classList.add('flash-overlay');
+
+            playTone('success');
+
+            const isNew = !state.discovered.includes(state.selectedAnimal.id);
+            if (isNew) {
+                state.discovered.push(state.selectedAnimal.id);
+                state.xp += 50;
+                state.coins += 25;
+                showGlobalToast(`${state.selectedAnimal.name} ditambahkan ke ZooDex! (+50 XP)`, '🎉');
+            } else {
+                state.xp += 10;
+                showGlobalToast(`Foto ${state.selectedAnimal.name} tersimpan! (+10 XP)`, '📸');
+            }
+            updateHUD();
+            saveProgress();
+            renderMapMarkers();
+        }
+
+        // ==========================================
+        // 8. ZOODEX MODAL
+        // ==========================================
+        function openZooDex() {
+            playTone('tap');
+            const grid = document.getElementById('zoodex-grid');
+            grid.innerHTML = '';
+
+            document.getElementById('zoodex-subtitle').textContent = `${state.discovered.length} dari ${ZOO_ANIMALS.length} satwa berhasil ditemukan`;
+
+            ZOO_ANIMALS.forEach(animal => {
+                const isFound = state.discovered.includes(animal.id);
+                const card = document.createElement('div');
+                card.className = `rounded-2xl p-3 flex flex-col items-center text-center shadow-sm border transition ${
+                    isFound ? 'bg-white border-emerald-200 cursor-pointer hover:shadow-md' : 'bg-slate-200/70 border-slate-300/70'
+                }`;
+                if (isFound) {
+                    card.onclick = () => {
+                        closeZooDex();
+                        openPreviewModal(animal);
+                    };
+                }
+
+                card.innerHTML = `
+                    <div class="w-16 h-16 rounded-full flex items-center justify-center text-4xl mb-2 ${isFound ? 'bg-emerald-50' : 'bg-slate-300/60'}">
+                        <span class="${isFound ? '' : 'locked-silhouette'}">${animal.emoji}</span>
+                    </div>
+                    <div class="font-display font-bold text-sm text-emerald-950 leading-tight">${isFound ? animal.name : '???'}</div>
+                    <div class="text-[10px] font-semibold mt-1 px-2 py-0.5 rounded-full ${isFound ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-300 text-slate-600'}">
+                        ${isFound ? animal.zone : 'Terkunci'}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+
+            const modal = document.getElementById('zoodex-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeZooDex() {
+            const modal = document.getElementById('zoodex-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // ==========================================
+        // 9. TOAST NOTIFICATION
+        // ==========================================
+        let toastTimer = null;
+        function showGlobalToast(msg, icon = '🎉') {
+            const toast = document.getElementById('global-toast');
+            document.getElementById('global-toast-text').textContent = msg;
+            document.getElementById('global-toast-icon').textContent = icon;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 2800);
+        }
+
+        // ==========================================
+        // 10. INISIALISASI APLIKASI
+        // ==========================================
+        window.onload = function () {
+            document.getElementById('player-avatar-emoji').textContent = '🧭';
+            loadProgress();
+            updateHUD();
+            updatePlayerPosition();
+        };
+    </script>
+</body>
+</html>
